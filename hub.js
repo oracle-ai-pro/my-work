@@ -14,7 +14,9 @@
     sheet: { label: 'Таблица', icon: 'table_chart', cls: 'sheet', path: './spreadsheets/', param: 'table' },
     keep:  { label: 'Заметка', icon: 'keep', cls: 'keep', path: './keeps/', param: 'keep' },
     mind:  { label: 'Ментальная карта', icon: 'account_tree', cls: 'mind', path: './mindmap/index.html', param: 'map' },
-    board: { label: 'Доска', icon: 'draw', cls: 'board', path: './whiteboard/index.html', param: 'board' }
+    mindmap:{ label: 'Ментальная карта', icon: 'account_tree', cls: 'mind', path: './mindmap/index.html', param: 'map' },
+    board: { label: 'Доска', icon: 'draw', cls: 'board', path: './whiteboard/index.html', param: 'board' },
+    whiteboard:{ label: 'Доска', icon: 'draw', cls: 'board', path: './whiteboard/index.html', param: 'board' }
   };
 
   const WG_HINTS = ['Создать форму?', 'Нужна помощь с тестом?', 'Сгенерировать квиз?', 'Идея для урока?', 'Need your help?'];
@@ -105,17 +107,31 @@
   }
   function openUrlFor(p) {
     if (!p) return './';
-    var m = TYPE_META[p.type] || TYPE_META.form;
-    var v = projectParamValue(p);
+    var t = p.type || '';
+    if (t === 'forms') t = 'form';
+    if (t === 'map') t = 'mindmap';
+    if (t === 'mind') t = 'mindmap';
+    if (t === 'whiteboard') t = 'board';
+    var m = TYPE_META[t] || TYPE_META[p.type] || TYPE_META.form;
+    // Prefer explicit project id for mind/board (not legacyIndex of unrelated forms)
+    var v = null;
+    if (t === 'mindmap' || t === 'board') {
+      v = p.id != null ? String(p.id) : null;
+    } else {
+      v = projectParamValue(p);
+    }
     var q = function (name) { return v != null ? ('?' + name + '=' + encodeURIComponent(v)) : ''; };
-    if (p.type === 'form' || p.type === 'forms') {
+    if (t === 'form') {
       var weak = settings.deviceMode === 'weak' || localStorage.getItem('mywork_device_mode') === 'weak';
       var base = weak ? (m.pathLite || './forms-lite/') : (m.path || './forms/');
       return base + q('form');
     }
-    if (p.type === 'mind' || p.type === 'mindmap') return './mindmap/index.html' + q('map');
-    if (p.type === 'board') return './whiteboard/index.html' + q('board');
-    return (m.path || './') + (m.param ? q(m.param) : '');
+    if (t === 'mindmap') return './mindmap/index.html' + q('map');
+    if (t === 'board') return './whiteboard/index.html' + q('board');
+    // path may already include index.html
+    var path = m.path || './';
+    if (m.param) return path + q(m.param);
+    return path;
   }
   function openProject(p) { var url = openUrlFor(p); if (url) location.href = url; }
   function previewProject(p) {
@@ -272,17 +288,105 @@
   }
   function confirmCreate() {
     var type = pendingType || 'form';
-    var title = ((document.getElementById('create-name') || {}).value || '').trim() || (TYPE_META[type] && TYPE_META[type].label) || 'Проект';
-    var item = { id: uid(), type: type, title: title, updatedAt: Date.now() };
-    if (type === 'form') {
-      try {
+    // normalize aliases
+    if (type === 'mindmap' || type === 'map') type = 'mind';
+    if (type === 'whiteboard') type = 'board';
+    if (type === 'forms') type = 'form';
+    if (type === 'document') type = 'doc';
+    if (type === 'spreadsheet' || type === 'table') type = 'sheet';
+    if (type === 'keeps' || type === 'note') type = 'keep';
+
+    var title = ((document.getElementById('create-name') || {}).value || '').trim()
+      || (TYPE_META[type] && TYPE_META[type].label) || 'Проект';
+    var item = { id: uid(), type: type, title: title, updatedAt: Date.now(), ownerLocal: true };
+
+    try {
+      if (type === 'form') {
         var forms = loadJSON('my_forms_data', []);
+        if (!Array.isArray(forms)) forms = [];
         forms.push({ title: title, questions: [], settings: { saveProgress: true }, id: item.id });
         localStorage.setItem('my_forms_data', JSON.stringify(forms));
         item.legacyKey = 'my_forms_data';
         item.legacyIndex = forms.length - 1;
-      } catch (e) {}
+      } else if (type === 'mind') {
+        // Mindmap app stores maps in mywork_mindmaps_v1 and expects registry type "mindmap"
+        // and resolvable id (mind-… / map_…)
+        var mapInternal = 'map_' + Date.now();
+        var mapRegId = 'mind-' + String(Date.now());
+        var mapObj = {
+          id: mapInternal,
+          title: title,
+          root: {
+            id: 'n_' + Date.now().toString(36),
+            text: title || 'Центральная идея',
+            color: '#1a73e8',
+            collapsed: false,
+            children: []
+          },
+          camera: { x: 0, y: 0, zoom: 1 },
+          updatedAt: Date.now()
+        };
+        var mindStore = loadJSON('mywork_mindmaps_v1', { maps: [], currentMapId: null });
+        if (!mindStore || typeof mindStore !== 'object') mindStore = { maps: [], currentMapId: null };
+        if (!Array.isArray(mindStore.maps)) mindStore.maps = [];
+        mindStore.maps.push(mapObj);
+        mindStore.currentMapId = mapInternal;
+        localStorage.setItem('mywork_mindmaps_v1', JSON.stringify(mindStore));
+        item.id = mapRegId;
+        item.type = 'mindmap'; // what mindmap/syncRegistry expects
+        item.legacyId = mapInternal;
+        item.legacyKey = 'mywork_mindmaps_v1';
+      } else if (type === 'board') {
+        // Whiteboard: storage key mywork_whiteboard_v2:<boardId>
+        var boardId = item.id;
+        var boardProject = {
+          title: title,
+          boardTheme: 'white',
+          pattern: 'blank',
+          pages: [{ id: 'p1', name: 'Страница 1', strokes: [], texts: [], stickers: [] }],
+          pageIndex: 0,
+          updatedAt: Date.now()
+        };
+        localStorage.setItem('mywork_whiteboard_v2:' + boardId, JSON.stringify(boardProject));
+        item.type = 'board';
+        item.legacyKey = 'mywork_whiteboard_v2';
+      } else if (type === 'keep') {
+        var kkey = 'my_keeps_data';
+        var keeps = loadJSON(kkey, []);
+        if (!Array.isArray(keeps)) keeps = [];
+        keeps.push({ id: item.id, title: title, content: '', updatedAt: Date.now() });
+        localStorage.setItem(kkey, JSON.stringify(keeps));
+        item.legacyKey = kkey;
+        item.legacyIndex = keeps.length - 1;
+      } else if (type === 'doc') {
+        var dkey = 'my_documents_data';
+        var docs = loadJSON(dkey, []);
+        if (!Array.isArray(docs)) docs = [];
+        docs.push({ id: item.id, title: title, content: '', updatedAt: Date.now() });
+        localStorage.setItem(dkey, JSON.stringify(docs));
+        item.legacyKey = dkey;
+        item.legacyIndex = docs.length - 1;
+      } else if (type === 'slides') {
+        var skey = 'my_slides_data';
+        var slides = loadJSON(skey, []);
+        if (!Array.isArray(slides)) slides = [];
+        slides.push({ id: item.id, title: title, slides: [{ title: title, body: '' }], updatedAt: Date.now() });
+        localStorage.setItem(skey, JSON.stringify(slides));
+        item.legacyKey = skey;
+        item.legacyIndex = slides.length - 1;
+      } else if (type === 'sheet') {
+        var tkey = 'my_spreadsheets_data';
+        var tables = loadJSON(tkey, []);
+        if (!Array.isArray(tables)) tables = [];
+        tables.push({ id: item.id, title: title, sheets: [{ name: 'Лист1', cells: {} }], updatedAt: Date.now() });
+        localStorage.setItem(tkey, JSON.stringify(tables));
+        item.legacyKey = tkey;
+        item.legacyIndex = tables.length - 1;
+      }
+    } catch (e) {
+      console.warn('confirmCreate seed', e);
     }
+
     registry.unshift(item);
     saveJSON(REG_KEY, registry);
     closeModal('create-modal');
