@@ -125,6 +125,7 @@ button,input,textarea{font:inherit;color:inherit}
 .overlay{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .2s}
 .overlay.active{opacity:1;pointer-events:auto}
 .modal{background:var(--card);border:1px solid var(--border);border-radius:20px;width:100%;max-width:440px;max-height:85vh;overflow:auto;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.modal.wide{max-width:520px}
 .modal h3{font-size:1.1rem;margin-bottom:12px;display:flex;align-items:center;gap:8px}
 .modal-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
 .modal-actions .btn{flex:1;min-width:120px}
@@ -167,6 +168,27 @@ body.light .toast{background:#0f172a}
 body.ui-large .btn,body.ui-large .nav-btn,body.ui-large .chip{min-height:48px}
 body.ui-large .row{padding:16px}
 
+/* ========== New Year 2027 theme ========== */
+body.nye{--accent:#e8b84a;--accent-hover:#f0c95a;--glow:rgba(232,184,74,.28)}
+body.nye.light{--accent:#c49a2a;--glow:rgba(196,154,42,.18)}
+body.nye .brand span::after{content:" · 2027";font-weight:600;color:var(--accent);font-size:.75rem}
+body.nye .btn:not(.btn-ghost){background:linear-gradient(135deg,#c41e3a 0%,#e8b84a 100%);color:#1a1208}
+body.nye .btn:not(.btn-ghost):hover{filter:brightness(1.08)}
+body.nye .nav-btn.active{background:rgba(232,184,74,.18);color:var(--accent)}
+body.nye .chip.active{background:rgba(232,184,74,.18);color:var(--accent)}
+body.nye .row:hover{border-color:var(--accent)}
+body.nye .meter>i{background:linear-gradient(90deg,#c41e3a,#e8b84a)}
+#nye-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;opacity:0;transition:opacity .4s}
+body.nye #nye-canvas{opacity:1}
+.nye-banner{display:none;align-items:center;gap:10px;margin-bottom:14px;padding:12px 14px;border-radius:14px;border:1px solid rgba(232,184,74,.45);background:linear-gradient(90deg,rgba(196,30,58,.18),rgba(232,184,74,.12));font-size:.88rem;line-height:1.4}
+body.nye .nye-banner{display:flex}
+.nye-banner .material-symbols-rounded{color:#e8b84a;flex-shrink:0}
+.nye-banner strong{color:var(--text)}
+.nye-banner .nye-off{margin-left:auto;border:1px solid var(--border);background:transparent;color:var(--muted);border-radius:999px;padding:6px 12px;font-size:.78rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.nye-banner .nye-off:hover{color:var(--text);border-color:var(--accent)}
+body.nye .help-fab{border-color:rgba(232,184,74,.5);box-shadow:0 8px 24px rgba(196,30,58,.25)}
+body.nye .wg-chip{border-color:rgba(232,184,74,.4)}
+
 .ctx-menu{position:fixed;z-index:5000;display:none;min-width:220px;padding:6px;border-radius:14px;border:1px solid var(--border);background:var(--card);box-shadow:0 16px 40px rgba(0,0,0,.4)}
 .ctx-menu.show{display:block}
 .ctx-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:none;background:transparent;color:var(--text);padding:10px 12px;border-radius:10px;cursor:pointer;font-size:.9rem}
@@ -178,9 +200,14 @@ body.ui-large .row{padding:16px}
 .path-crumb{border:none;background:transparent;color:var(--accent);cursor:pointer;font-size:.8rem;font-weight:600;padding:0}
 .path-crumb:hover{text-decoration:underline}
 .path-sep{color:var(--muted);font-size:.8rem}
+.guess-card{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:14px;margin:12px 0;line-height:1.45}
+.guess-card strong{color:var(--accent)}
+.field{width:100%;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:8px}
+.future-badge{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:700;color:var(--warn);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);padding:4px 10px;border-radius:999px;margin-bottom:10px}
 </style>
 </head>
 <body>
+<canvas id="nye-canvas" aria-hidden="true"></canvas>
 <div class="app">
 <aside class="side">
 <div class="brand"><img src="MY Work.png" alt=""><span>My Work</span></div>
@@ -195,7 +222,10 @@ body.ui-large .row{padding:16px}
 <main class="main"><div class="main-inner">
 
 <section id="tab-home" class="tab">
-<div class="page-h"><div><h1>Главная</h1><p>Недавние проекты My Work</p></div></div>
+<div class="page-h">
+  <div><h1>Главная</h1><p>Недавние проекты · Fixing 2.0</p></div>
+  <button type="button" class="btn" onclick="openImportModal()"><span class="material-symbols-rounded" style="font-size:18px">upload_file</span> Импорт JSON</button>
+</div>
 <div id="mig-banner" class="banner hidden"><span class="material-symbols-rounded">info</span><div>
 <strong>Упс, проекты не импортировались</strong>, но не переживайте — они в полной безопасности! Нажмите «Импортировать», чтобы они появились здесь.
 <div class="banner-actions"><button type="button" class="btn" onclick="importLegacyProjects()">Импортировать</button>
@@ -224,7 +254,6 @@ body.ui-large .row{padding:16px}
 <div id="home-list" class="list"></div>
 </section>
 
-
 <section id="tab-create" class="tab hidden">
 <div class="page-h"><div><h1>Создать</h1><p>Выберите тип проекта</p></div></div>
 <div class="create-grid">
@@ -239,21 +268,23 @@ body.ui-large .row{padding:16px}
 <div class="templates"><div class="section-title">Шаблоны</div><div id="templates-grid" class="tpl-grid"></div></div>
 </section>
 
-
 <section id="tab-open" class="tab hidden">
 <div class="page-h"><div><h1>Открыть</h1><p>Хранилище My Work</p></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button type="button" class="btn" onclick="openImportModal()"><span class="material-symbols-rounded" style="font-size:18px">upload_file</span> Импорт</button>
 <button type="button" class="btn btn-ghost" onclick="createFolder()" style="border-radius:12px">
-<span class="material-symbols-rounded" style="font-size:18px">create_new_folder</span> Создать папку
-</button></div>
+<span class="material-symbols-rounded" style="font-size:18px">create_new_folder</span> Папка
+</button>
+</div></div>
 <div class="open-layout">
 <div class="storage-side">
 <button type="button" class="storage-item active" data-store="this-work" onclick="setStorage('this-work')"><span class="material-symbols-rounded">inventory_2</span> This Work</button>
 <div id="places-list"></div>
 <div class="storage-foot">
 <button type="button" class="storage-item" onclick="openThisComputer()"><span class="material-symbols-rounded">computer</span> Этот компьютер</button>
-<button type="button" class="storage-item" onclick="addPlace()"><span class="material-symbols-rounded">public</span> Добавление места</button>
-<button type="button" class="storage-item" onclick="document.getElementById('pc-file-input').click()"><span class="material-symbols-rounded">folder_open</span> Обзор</button>
-<input type="file" id="pc-file-input" class="hidden" accept=".json,.form,.docs,application/json" multiple onchange="importLocalFiles(this)">
+<button type="button" class="storage-item" onclick="showFutureModal('cloud')"><span class="material-symbols-rounded">public</span> Добавление места</button>
+<button type="button" class="storage-item" onclick="openImportModal()"><span class="material-symbols-rounded">folder_open</span> Импорт JSON</button>
+<input type="file" id="pc-file-input" class="hidden" accept=".json,.form,.docs,application/json" multiple>
 </div></div>
 <div class="files-pane">
 <div class="path-bar" id="open-path" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"></div>
@@ -261,7 +292,6 @@ body.ui-large .row{padding:16px}
 </div>
 </div>
 </section>
-
 
 <section id="tab-searcher" class="tab hidden">
 <div class="page-h"><div><h1>WorkGens Searcher</h1><p>Поиск по содержимому · API из настроек</p></div></div>
@@ -279,16 +309,28 @@ body.ui-large .row{padding:16px}
 <div id="library-list" class="list"></div>
 </section>
 
-
 <section id="tab-trash" class="tab hidden">
 <div class="page-h"><div><h1>Корзина</h1><p>30 дней, затем удаление</p></div></div>
 <div id="trash-list" class="list"></div>
 </section>
 
-
 <section id="tab-settings" class="tab hidden">
-<div class="page-h"><div><h1>Настройки</h1><p>My Work</p></div></div>
+<div class="page-h"><div><h1>Настройки</h1><p>My Work · Fixing 2.0</p></div></div>
 <div class="settings-stack">
+<div class="s-card"><h3><span class="material-symbols-rounded">celebration</span> Новогодний вид</h3>
+<p class="hint">Снег и праздничные акценты · можно выключить</p>
+<div class="pills">
+<button type="button" class="pill" data-nye="on" onclick="setNye(true)">Вкл</button>
+<button type="button" class="pill" data-nye="off" onclick="setNye(false)">Выкл</button>
+</div></div>
+<div class="s-card"><h3><span class="material-symbols-rounded">system_update</span> Обновления</h3>
+<p class="hint">Патч Fixing 2.0 · проверка version.json</p>
+<button type="button" class="btn" style="width:100%;border-radius:999px" onclick="checkForUpdates()">Проверить наличие обновлений</button>
+</div>
+<div class="s-card"><h3><span class="material-symbols-rounded">person</span> Аккаунт</h3>
+<p class="hint">My Work Account · вход и облако</p>
+<button type="button" class="btn btn-ghost" style="width:100%;border-radius:999px" onclick="showFutureModal('account')">Войти / Создать аккаунт</button>
+</div>
 <div class="s-card"><h3><span class="material-symbols-rounded">bolt</span> Лимиты ИИ</h3>
 <p class="hint">0% — не использовали · 100% — лимит исчерпан</p>
 <div style="display:flex;justify-content:space-between;font-size:.85rem"><span style="color:var(--muted)">Использовано</span><strong id="limit-label">0%</strong></div>
@@ -347,31 +389,75 @@ body.ui-large .row{padding:16px}
 </div>
 <div id="toast" class="toast"></div>
 <div id="aero-layer" class="aero-layer"></div>
+
 <div id="create-modal" class="overlay"><div class="modal"><h3><span class="material-symbols-rounded" style="color:var(--accent)">note_add</span> Новый проект</h3>
-<input type="text" id="create-name" placeholder="Название" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:8px">
+<input type="text" id="create-name" class="field" placeholder="Название">
 <div class="modal-actions"><button type="button" class="btn" onclick="confirmCreate()">Создать</button><button type="button" class="btn btn-ghost" onclick="closeModal('create-modal')">Отмена</button></div></div></div>
+
+<div id="import-modal" class="overlay"><div class="modal wide">
+<h3><span class="material-symbols-rounded" style="color:var(--accent)">upload_file</span> Импорт JSON</h3>
+<p style="font-size:.85rem;color:var(--muted);line-height:1.45;margin-bottom:10px">Один файл → один проект с данными. Без пустых копий.</p>
+<input type="file" id="import-file" class="hidden" accept=".json,application/json">
+<button type="button" class="btn" style="width:100%;margin-bottom:10px" onclick="document.getElementById('import-file').click()">Выбрать файл…</button>
+<div id="import-filename" class="p-sub" style="margin-bottom:8px;color:var(--muted)"></div>
+<label class="p-sub" style="display:block;margin-bottom:6px">Тип проекта</label>
+<div class="cselect" id="import-type" style="margin-bottom:10px">
+<button type="button" class="cselect-btn" style="width:100%;border-radius:12px;justify-content:space-between" onclick="toggleSelect('import-type')">
+<span id="import-type-label">Определить ✓</span>
+<span class="material-symbols-rounded" style="font-size:18px">expand_more</span>
+</button>
+<div class="cselect-menu" style="left:0;right:0">
+<button type="button" class="cselect-opt active" data-val="auto" onclick="setImportType('auto')">Определить ✓</button>
+<button type="button" class="cselect-opt" data-val="form" onclick="setImportType('form')">Форма</button>
+<button type="button" class="cselect-opt" data-val="doc" onclick="setImportType('doc')">Документ</button>
+<button type="button" class="cselect-opt" data-val="slides" onclick="setImportType('slides')">Слайды</button>
+<button type="button" class="cselect-opt" data-val="sheet" onclick="setImportType('sheet')">Таблица</button>
+<button type="button" class="cselect-opt" data-val="keep" onclick="setImportType('keep')">Заметка</button>
+<button type="button" class="cselect-opt" data-val="mind" onclick="setImportType('mind')">Ментальная карта</button>
+<button type="button" class="cselect-opt" data-val="board" onclick="setImportType('board')">Доска</button>
+<button type="button" class="cselect-opt" data-val="bundle" onclick="setImportType('bundle')">Пакет My Work (backup)</button>
+</div></div>
+<div id="guess-box" class="guess-card hidden"></div>
+<div class="modal-actions">
+<button type="button" class="btn" id="import-confirm" onclick="confirmSmartImport()" disabled>Импортировать</button>
+<button type="button" class="btn btn-ghost" onclick="closeModal('import-modal')">Отмена</button>
+</div>
+</div></div>
+
+<div id="future-modal" class="overlay"><div class="modal">
+<span class="future-badge"><span class="material-symbols-rounded" style="font-size:16px">schedule</span> Скоро</span>
+<h3 id="future-title">В планах</h3>
+<p id="future-body" style="font-size:.9rem;color:var(--muted);line-height:1.55"></p>
+<p style="font-size:.8rem;color:var(--muted);margin-top:12px;line-height:1.4">Если планы не изменятся — появится в следующих обновлениях My Work.</p>
+<div class="modal-actions"><button type="button" class="btn" onclick="closeModal('future-modal')">Понятно</button></div>
+</div></div>
+
+<div id="updates-modal" class="overlay"><div class="modal">
+<h3><span class="material-symbols-rounded" style="color:var(--accent)">system_update</span> Обновления</h3>
+<div id="updates-body" style="font-size:.9rem;line-height:1.5;color:var(--muted)"></div>
+<div class="modal-actions"><button type="button" class="btn" onclick="closeModal('updates-modal')">Закрыть</button></div>
+</div></div>
+
 <div id="api-modal" class="overlay"><div class="modal"><h3>API ИИ</h3>
 <p style="font-size:.85rem;color:var(--muted);margin-bottom:10px;line-height:1.4">Ключ для WorkGens и Searcher. Только в этом браузере.</p>
-<input type="password" id="api-key" placeholder="API key" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:10px">
+<input type="password" id="api-key" class="field" placeholder="API key">
 <div class="modal-actions"><button type="button" class="btn" onclick="saveApi()">Сохранить</button><button type="button" class="btn btn-ghost" onclick="closeModal('api-modal')">Закрыть</button></div></div></div>
 <div id="about-modal" class="overlay"><div class="modal"><h3>О проекте</h3>
-<p style="font-size:.9rem;color:var(--muted);line-height:1.5">Prestige HQ · My Work — локальный хаб: формы, документы, слайды, таблицы, заметки, mindmap, whiteboard (beta) и WorkGens AI.</p>
+<p style="font-size:.9rem;color:var(--muted);line-height:1.5">Prestige HQ · My Work — локальный хаб. Сборка <strong style="color:var(--text)">Fixing 2.0</strong>.</p>
 <div class="modal-actions"><button type="button" class="btn" onclick="closeModal('about-modal')">Закрыть</button></div></div></div>
 <div id="tutorial-modal" class="overlay"><div class="modal"><h3><span class="material-symbols-rounded" style="color:var(--accent)">school</span> Туториал My Work</h3>
-<p style="font-size:.9rem;line-height:1.55;color:var(--muted)"><strong style="color:var(--text)">Главная</strong> — недавние файлы.<br><strong style="color:var(--text)">Создать</strong> — проект или шаблон.<br><strong style="color:var(--text)">Открыть</strong> — This Work и файлы с ПК.<br><strong style="color:var(--text)">Searcher</strong> — поиск (нужен API).<br><strong style="color:var(--text)">Корзина</strong> — 30 дней.</p>
+<p style="font-size:.9rem;line-height:1.55;color:var(--muted)"><strong style="color:var(--text)">Главная</strong> — недавние файлы и <strong style="color:var(--text)">Импорт JSON</strong>.<br><strong style="color:var(--text)">Создать</strong> — пустой проект (без импорта внутри).<br><strong style="color:var(--text)">Открыть</strong> — This Work и папки.<br><strong style="color:var(--text)">Searcher</strong> — поиск (нужен API).<br><strong style="color:var(--text)">Корзина</strong> — 30 дней.</p>
 <div class="modal-actions"><button type="button" class="btn" onclick="closeModal('tutorial-modal')">Понятно</button></div></div></div>
 <div id="preview-overlay" class="preview-overlay">
 <div class="preview-bar"><h2>Предварительный просмотр</h2>
 <button type="button" class="icon-btn" onclick="closePreview()" title="Закрыть"><span class="material-symbols-rounded">close</span></button></div>
 <iframe id="preview-frame" class="preview-frame" title="Preview"></iframe>
 </div>
-<script src="hub.js"></script>
-
 <div id="ctx-menu" class="ctx-menu" role="menu"></div>
 <div id="folder-modal" class="overlay">
   <div class="modal">
     <h3><span class="material-symbols-rounded" style="color:var(--accent)">create_new_folder</span> Новая папка</h3>
-    <input type="text" id="folder-name" placeholder="Название папки" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:8px">
+    <input type="text" id="folder-name" class="field" placeholder="Название папки">
     <div class="modal-actions">
       <button type="button" class="btn" onclick="confirmCreateFolder()">Создать</button>
       <button type="button" class="btn btn-ghost" onclick="closeModal('folder-modal')">Отмена</button>
@@ -389,17 +475,7 @@ body.ui-large .row{padding:16px}
     </div>
   </div>
 </div>
-<div id="place-modal" class="overlay">
-  <div class="modal">
-    <h3><span class="material-symbols-rounded" style="color:var(--accent)">public</span> Добавление хранилища</h3>
-    <p style="font-size:.9rem;color:var(--muted);line-height:1.5;margin-bottom:12px">Облачные места (Google Drive, OneDrive и др.) появятся после входа в аккаунт. Пока можно добавить <strong>ярлык-имя</strong> локально.</p>
-    <input type="text" id="place-name" placeholder="Например: Школа / Архив" style="width:100%;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg);margin-bottom:8px">
-    <div class="modal-actions">
-      <button type="button" class="btn" onclick="confirmAddPlace()">Добавить ярлык</button>
-      <button type="button" class="btn btn-ghost" onclick="closeModal('place-modal')">Закрыть</button>
-    </div>
-  </div>
-</div>
+<script src="hub.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
